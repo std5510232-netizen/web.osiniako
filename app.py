@@ -208,7 +208,6 @@ with tab2:
             st.subheader(f"🔗 النطاقات الفرعية ({len(dom_data['subdomains'])})")
             st.text_area("النطاقات المكتشفة:", "\n".join(dom_data["subdomains"]), height=120)
             st.download_button("📥 تحميل ملف JSON", data=json.dumps(dom_data, indent=4).encode('utf-8'), file_name=f"{target_domain}_recon.json")
-
 with tab3:
     c_ein, c_ebt = st.columns([3, 1])
     with c_ein:
@@ -242,3 +241,75 @@ with tab3:
 with tab4:
     c_pin, c_pbt = st.columns([3, 1])
     with c_pin:
+        target_phone = st.text_input("أدخل رقم الهاتف مع مفتاح الدولة:", placeholder="مثال: +9647800000000")
+    with c_pbt:
+        st.write("")
+        st.write("")
+        btn_phone = st.button("📱 تحليل الرقم", key="p_btn")
+
+    if btn_phone and target_phone:
+        p_data = collector.analyze_phone(target_phone)
+        if not p_data["valid"]:
+            st.error(p_data["error"])
+        else:
+            st.success("✅ تم تحليل بيانات الرقم بنجاح!")
+            st.json(p_data)
+
+with tab5:
+    c_uin, c_ubt = st.columns([3, 1])
+    with c_uin:
+        target_url = st.text_input("أدخل الرابط المختصر أو المشبوه:", placeholder="https://bit.ly...")
+    with c_ubt:
+        st.write("")
+        st.write("")
+        btn_url = st.button("🛡️ فحص وتفكيك الرابط", key="url_btn")
+
+    if btn_url and target_url:
+        with st.spinner("جاري تتبع التحويلات وفحص الحماية..."):
+            u_data = collector.analyze_url(target_url)
+        if u_data["status"] == "SUCCESS":
+            st.success(f"**الوجهة النهائية:** `{u_data['final_url']}` (الكود: {u_data['status_code']})")
+            st.subheader("🔄 سلسلة التحويلات")
+            for idx, step in enumerate(u_data["redirects"], 1):
+                st.write(f"**الخطوة {idx}:** `{step}`")
+            st.subheader("🛡️ الترويسات الأمنية")
+            st.json(u_data["security_headers"])
+        else:
+            st.error(f"فشل الاتصال: {u_data['message']}")
+
+with tab6:
+    c_dkin, c_dkbt = st.columns([3, 1])
+    with c_dkin:
+        dork_target = st.text_input("أدخل النطاق أو اسم الشركة:", placeholder="مثال: tesla.com")
+    with c_dkbt:
+        st.write("")
+        st.write("")
+        btn_dork = st.button("🎯 توليد أوامر الاستطلاع", key="dk_btn")
+
+    if btn_dork and dork_target:
+        dorks = collector.generate_dorks(dork_target)
+        st.subheader(f"🔎 أوامر البحث للهدف: {dork_target}")
+        for title, query in dorks.items():
+            encoded_q = urllib.parse.quote(query)
+            google_link = "https://google.com" + encoded_q
+            col_q1, col_q2 = st.columns([3, 1])
+            with col_q1:
+                st.code(query, language="text")
+            with col_q2:
+                st.markdown(f"**{title}**\n\n[🚀 بحث في Google]({google_link})")
+
+with tab7:
+    st.subheader("📸 استخراج البيانات الوصفية (EXIF) والموقع الجغرافي للصور")
+    up_img = st.file_uploader("ارفع صورة أصلية (JPG / JPEG / TIFF):", type=["jpg", "jpeg", "tiff"])
+    if up_img:
+        ic1, ic2 = st.columns([1, 2])
+        with ic1:
+            st.image(up_img, caption="الهدف البصري", use_container_width=True)
+        with ic2:
+            meta, gps = collector.extract_image_metadata(up_img)
+            if gps:
+                st.error(f"🚨 تم رصد إحداثيات GPS دقيقة! ({gps['lat']}, {gps['lon']})")
+                st.map(pd.DataFrame([gps]), zoom=13)
+            else:
+                st.info("الصورة نظيفة من إحداثيات الـ GPS.")
+            st.json(meta)
