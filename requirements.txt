@@ -1,6 +1,0 @@
-streamlit
-requests
-dnspython
-streamlit-agraph
-Pillow
-pandas
