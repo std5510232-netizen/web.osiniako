@@ -6,3 +6,5 @@ Pillow
 pandas
 phonenumbers
 python-whois
+pypdf
+numpy
