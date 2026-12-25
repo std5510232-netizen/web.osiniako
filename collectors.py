@@ -25,30 +25,30 @@ class OSINTCollector:
 
     def scan_username(self, username: str):
         platforms = {
-            "GitHub": "https://github.com" + username,
-            "GitLab": "https://gitlab.com" + username,
-            "Reddit": "https://reddit.com" + username,
-            "Medium": "https://medium.com@" + username,
-            "Dev.to": "https://dev.to" + username,
-            "Pinterest": "https://pinterest.com" + username + "/",
-            "Telegram": "https://t.me" + username,
-            "TikTok": "https://tiktok.com@" + username,
-            "Instagram": "https://instagram.com" + username + "/",
-            "X (Twitter)": "https://x.com" + username,
-            "YouTube": "https://youtube.com@" + username,
-            "Twitch": "https://twitch.tv" + username,
-            "SoundCloud": "https://soundcloud.com" + username,
-            "Behance": "https://behance.net" + username,
-            "Dribbble": "https://dribbble.com" + username,
-            "Vimeo": "https://vimeo.com" + username,
-            "About.me": "https://about.me" + username,
-            "Linktree": "https://linktr.ee" + username,
-            "Patreon": "https://patreon.com" + username,
-            "Keybase": "https://keybase.io" + username,
-            "Spotify": "https://spotify.com" + username,
-            "Steam": "https://steamcommunity.com" + username,
-            "Pastebin": "https://pastebin.com" + username,
-            "HackerNews": "https://ycombinator.com" + username
+            "GitHub": f"https://github.com{username}",
+            "GitLab": f"https://gitlab.com{username}",
+            "Reddit": f"https://reddit.com{username}",
+            "Medium": f"https://medium.com@{username}",
+            "Dev.to": f"https://dev.to{username}",
+            "Pinterest": f"https://pinterest.com{username}/",
+            "Telegram": f"https://t.me{username}",
+            "TikTok": f"https://tiktok.com@{username}",
+            "Instagram": f"https://instagram.com{username}/",
+            "X (Twitter)": f"https://x.com{username}",
+            "YouTube": f"https://youtube.com@{username}",
+            "Twitch": f"https://twitch.tv{username}",
+            "SoundCloud": f"https://soundcloud.com{username}",
+            "Behance": f"https://behance.net{username}",
+            "Dribbble": f"https://dribbble.com{username}",
+            "Vimeo": f"https://vimeo.com{username}",
+            "About.me": f"https://about.me{username}",
+            "Linktree": f"https://linktr.ee{username}",
+            "Patreon": f"https://patreon.com{username}",
+            "Keybase": f"https://keybase.io{username}",
+            "Spotify": f"https://spotify.com{username}",
+            "Steam": f"https://steamcommunity.com{username}",
+            "Pastebin": f"https://pastebin.com{username}",
+            "HackerNews": f"https://ycombinator.com{username}"
         }
         found = []
         with ThreadPoolExecutor(max_workers=15) as executor:
@@ -71,7 +71,7 @@ class OSINTCollector:
         if records["A"]:
             try:
                 ip = records["A"][0]
-                geo_res = requests.get("http://ip-api.com" + ip, timeout=5).json()
+                geo_res = requests.get(f"http://ip-api.com{ip}", timeout=5).json()
                 if geo_res.get("status") == "success":
                     geo_info = {
                         "IP": ip,
@@ -85,7 +85,7 @@ class OSINTCollector:
 
         subdomains = set()
         try:
-            crt_url = "https://crt.sh." + domain + "&output=json"
+            crt_url = f"https://crt.sh.{domain}&output=json"
             crt_res = requests.get(crt_url, timeout=8)
             if crt_res.status_code == 200:
                 for entry in crt_res.json():
@@ -129,10 +129,10 @@ class OSINTCollector:
 
         linked_profiles = self.scan_username(user_part)
         email_hash = hashlib.md5(email.strip().lower().encode('utf-8')).hexdigest()
-        gravatar_url = "https://gravatar.com" + email_hash + "?d=404"
+        gravatar_base = f"https://gravatar.com{email_hash}"
         has_gravatar = False
         try:
-            if requests.get(gravatar_url, timeout=5).status_code == 200:
+            if requests.get(f"{gravatar_base}?d=404", timeout=5).status_code == 200:
                 has_gravatar = True
         except Exception:
             pass
@@ -143,7 +143,7 @@ class OSINTCollector:
             "domain": domain_part,
             "mx_records": mx_records,
             "has_gravatar": has_gravatar,
-            "gravatar_url": ("https://gravatar.com" + email_hash) if has_gravatar else None,
+            "gravatar_url": gravatar_base if has_gravatar else None,
             "linked_profiles": linked_profiles
         }
 
@@ -216,7 +216,7 @@ class OSINTCollector:
                 "Timezones": list(timezone.time_zones_for_number(parsed))
             }
         except Exception as e:
-            return {"valid": False, "error": "خطأ في تحليل الرقم: " + str(e)}
+            return {"valid": False, "error": f"خطأ في تحليل الرقم: {str(e)}"}
 
     def generate_dorks(self, target: str):
         return {
