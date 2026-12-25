@@ -290,3 +290,51 @@ class OSINTCollector:
             "بحث في GitHub": f'"{target}" password OR api_key OR secret site:github.com',
             "مواقع التسريبات النصية": f'"{target}" site:pastebin.com OR site:trello.com'
         }
+
+
+
+    def inspect_ssl_cert(self, domain: str):
+        import ssl, socket
+        clean_dom = domain.replace("https://", "").replace("http://", "").split("/")[0]
+        try:
+            ctx = ssl.create_default_context()
+            with ctx.wrap_socket(socket.socket(), server_hostname=clean_dom) as s:
+                s.settimeout(6)
+                s.connect((clean_dom, 443))
+                cert = s.getpeercert()
+            return {
+                "Domain": clean_dom,
+                "Issuer": dict(x[0] for x in cert.get("issuer", [])),
+                "Subject": dict(x[0] for x in cert.get("subject", [])),
+                "Valid_From": cert.get("notBefore"),
+                "Valid_Until": cert.get("notAfter"),
+                "Serial_Number": cert.get("serialNumber")
+            }
+        except Exception as e:
+            return {"error": f"تعذر فحص شهادة SSL: {str(e)}"}
+
+    def inspect_ip_address(self, ip: str):
+        import socket
+        try:
+            hostname = "غير متاح"
+            try:
+                hostname = socket.gethostbyaddr(ip)[0]
+            except Exception:
+                pass
+            res = requests.get(f"http://ip-api.com{ip}?fields=status,message,country,regionName,city,zip,lat,lon,isp,org,as,reverse,mobile,proxy,hosting", timeout=6).json()
+            if res.get("status") == "success":
+                res["Reverse_DNS"] = hostname
+                return res
+            return {"error": res.get("message", "فشل الاستعلام عن الـ IP")}
+        except Exception as e:
+            return {"error": str(e)}
+
+    def get_reverse_image_links(self, image_url: str):
+        import urllib.parse
+        encoded = urllib.parse.quote(image_url)
+        return {
+            "Yandex Images (الأقوى للوجوه والأشخاص)": f"https://yandex.com{encoded}",
+            "Google Lens (تتبع المصادر والأماكن)": f"https://google.com{encoded}",
+            "TinEye (كشف أقدم نسخة للصورة)": f"https://tineye.com{encoded}",
+            "Bing Visual Search": f"https://bing.com:{encoded}"
+        }
