@@ -6,107 +6,83 @@ import urllib.parse
 from streamlit_agraph import agraph, Node, Edge, Config
 from collectors import OSINTCollector
 
-st.set_page_config(page_title="VIP OSINT // MATRIX V4", page_icon="☣️", layout="wide")
-
-matrix_bg_and_css = """
-<canvas id="matrixCanvas" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0.22; pointer-events: none;"></canvas>
-<script>
-const canvas = window.parent.document.getElementById('matrixCanvas') || document.getElementById('matrixCanvas');
-if (canvas) {
-    const ctx = canvas.getContext('2d');
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    const letters = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    const fontSize = 14;
-    const columns = canvas.width / fontSize;
-    const drops = Array(Math.floor(columns)).fill(1);
-    function draw() {
-        ctx.fillStyle = 'rgba(2, 6, 12, 0.08)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#00ff41';
-        ctx.font = fontSize + 'px monospace';
-        for (let i = 0; i < drops.length; i++) {
-            const text = letters.charAt(Math.floor(Math.random() * letters.length));
-            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-                drops[i] = 0;
-            }
-            drops[i]++;
-        }
-    }
-    setInterval(draw, 40);
-}
-</script>
-"""
-
-st.markdown("""
-    <style>
-    .stApp {
-        background-color: rgba(3, 7, 14, 0.88) !important;
-        color: #00ff41;
-        font-family: 'Courier New', Courier, monospace;
-    }
-    h1, h2, h3, label {
-        color: #00ff41 !important;
-        text-shadow: 0 0 8px rgba(0, 255, 65, 0.5);
-    }
-    .stTextInput>div>div>input {
-        background-color: #07111a !important;
-        color: #00ff41 !important;
-        border: 1px solid #00ff41 !important;
-        box-shadow: 0 0 10px rgba(0, 255, 65, 0.2);
-    }
-    .stButton>button {
-        background: linear-gradient(45deg, #003b14, #008f2d);
-        color: #ffffff !important;
-        font-weight: bold;
-        border: 1px solid #00ff41 !important;
-        box-shadow: 0 0 12px rgba(0, 255, 65, 0.4);
-        transition: all 0.3s ease;
-        width: 100%;
-    }
-    .stButton>button:hover {
-        background: #00ff41 !important;
-        color: #000000 !important;
-        box-shadow: 0 0 25px #00ff41;
-        transform: scale(1.02);
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 6px;
-        background-color: rgba(7, 17, 26, 0.85);
-        padding: 8px;
-        border-radius: 8px;
-        border: 1px solid #00ff4144;
-    }
-    .stTabs [data-baseweb="tab"] {
-        background-color: transparent;
-        color: #00ff41;
-        border-radius: 5px;
-    }
-    .stTabs [aria-selected="true"] {
-        background-color: #00ff41 !important;
-        color: #000000 !important;
-        font-weight: bold;
-        box-shadow: 0 0 15px #00ff41;
-    }
-    </style>
-""", unsafe_allow_html=True)
-
-components.html(matrix_bg_and_css, height=0, width=0)
+st.set_page_config(page_title="VIP OSINT // BLUE MATRIX V6", page_icon="💠", layout="wide")
 
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
+if "tool_idx" not in st.session_state:
+    st.session_state.tool_idx = 0
+
+# ================= تعريف الوحدات الـ 12 مع خلفية ماتريكس زرقاء مخصصة لكل وحدة =================
+TOOLS = [
+    {"title": "1. 👤 تتبع الحسابات (24+ منصة)", "desc": "يمسح 24 منصة رقمية واجتماعية بالتوازي للكشف عن الحسابات المرتبطة باسم المستخدم ورسم خريطة الارتباطات.", "benefit": "تحديد البصمة الرقمية للأهداف وكشف تواجدهم عبر المنصات.", "hue": "#00d4ff", "speed": 35, "size": 14},
+    {"title": "2. 🌐 استطلاع النطاقات و WHOIS", "desc": "يفحص سجلات DNS، الموقع الجغرافي للسيرفر، بيانات مالك النطاق، ويستخرج النطاقات الفرعية المخفية.", "benefit": "تحليل البنية التحتية للمواقع واكتشاف الخوادم المرتبطة.", "hue": "#0099ff", "speed": 42, "size": 16},
+    {"title": "3. 📧 استخبارات البريد الإلكتروني", "desc": "يفحص خوادم البريد (MX)، يتحقق من وجود صورة مرتبطة في Gravatar، ويبحث عن حسابات بنفس المعرّف.", "benefit": "التحقق من البريد الإلكتروني وكشف الهويات المرتبطة به.", "hue": "#38bdf8", "speed": 38, "size": 13},
+    {"title": "4. 📱 تحليل أرقام الهواتف الدولية", "desc": "يحدد الدولة، المنطقة، شركة الاتصالات المزودة للخط، والمنطقة الزمنية لأي رقم دولي دون الاتصال به.", "benefit": "معرفة مصدر الأرقام المجهولة وشبكة الاتصالات التابعة لها.", "hue": "#0ea5e9", "speed": 45, "size": 15},
+    {"title": "5. 🔗 فحص الروابط والترويسات الأمنية", "desc": "يتتبع مسار التحويلات المخفية لأي رابط مختصر دون فتحه، ويقيّم إعدادات الحماية الأمنية للموقع.", "benefit": "تجنب روابط التصيد والاحتيال وكشف الوجهة الحقيقية للروابط.", "hue": "#0284c7", "speed": 30, "size": 14},
+    {"title": "6. ⚙️ كاشف تقنيات المواقع و robots.txt", "desc": "يكشف أنظمة إدارة المحتوى، لغات البرمجة، خوادم الحماية، ويقرأ المسارات الممنوعة في ملف robots.txt.", "benefit": "معرفة التقنيات التي بُني بها الموقع واستكشاف مساراته.", "hue": "#60a5fa", "speed": 40, "size": 17},
+    {"title": "7. 🛡️ كاشف النطاقات المزيفة (Phishing)", "desc": "يفحص النطاقات المشابهة لاسم شركة أو موقع معين للتحقق مما إذا كانت مسجلة وتُستخدم في انتحال الهوية.", "benefit": "حماية العلامات التجارية واكتشاف مواقع التصيد مبكراً.", "hue": "#3b82f6", "speed": 33, "size": 14},
+    {"title": "8. 💰 تتبع محافظ العملات الرقمية", "desc": "يستعلم من البلوكشين العام عن رصيد المحفظة، إجمالي المبالغ المستلمة والمرسلة، وعدد المعاملات (BTC/ETH).", "benefit": "تتبع التدفقات المالية المفتوحة على شبكات البلوكشين.", "hue": "#2563eb", "speed": 48, "size": 15},
+    {"title": "9. 🔬 كاشف تعديل الصور (ELA Forensics)", "desc": "يحلل مستويات ضغط الصورة (Error Level Analysis) لإظهار المناطق التي تم تعديلها أو إضافتها ببرامج التصميم.", "benefit": "كشف التلاعب البصري والصور المفبركة في التحقيقات.", "hue": "#1d4ed8", "speed": 36, "size": 13},
+    {"title": "10. 📸 جنائيات الصور والموقع الجغرافي", "desc": "يستخرج البيانات المخفية (EXIF) مثل نوع الكاميرا وتاريخ الالتقاط وإحداثيات GPS ويعرضها على الخريطة.", "benefit": "تحديد مكان وزمان التقاط الصور بدقة.", "hue": "#00f0ff", "speed": 40, "size": 16},
+    {"title": "11. 📄 تحليل البيانات الوصفية لملفات PDF", "desc": "يفحص ملفات PDF لاستخراج اسم المؤلف، البرنامج المستخدم في الإنشاء، وتاريخ التعديل وعدد الصفحات.", "benefit": "كشف هوية منشئ المستندات والملفات المتداولة.", "hue": "#7dd3fc", "speed": 44, "size": 14},
+    {"title": "12. 🎯 مولّد أوامر البحث المتقدمة (Dorks)", "desc": "يولّد أوامر بحث استخباراتية جاهزة للعثور على المستندات العامة، صفحات الدخول، أو البيانات المؤرشفة.", "benefit": "الوصول السريع والدقيق للمعلومات المتاحة في محركات البحث.", "hue": "#00b4d8", "speed": 32, "size": 15}
+]
+
+cur = TOOLS[st.session_state.tool_idx]
+
+# ================= خلفية الماتريكس الزرقاء الديناميكية حسب الزر المختار =================
+matrix_html = f"""
+<canvas id="blueMatrix" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; opacity: 0.30; pointer-events: none;"></canvas>
+<script>
+const canvas = window.parent.document.getElementById('blueMatrix') || document.getElementById('blueMatrix');
+if (canvas) {{
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF';
+    const fontSize = {cur['size']};
+    const columns = canvas.width / fontSize;
+    const drops = Array(Math.floor(columns)).fill(1);
+    if (window.parent.matrixInterval) clearInterval(window.parent.matrixInterval);
+    window.parent.matrixInterval = setInterval(function() {{
+        ctx.fillStyle = 'rgba(2, 8, 22, 0.09)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '{cur['hue']}';
+        ctx.font = fontSize + 'px monospace';
+        for (let i = 0; i < drops.length; i++) {{
+            const text = chars.charAt(Math.floor(Math.random() * chars.length));
+            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+            drops[i]++;
+        }}
+    }}, {cur['speed']});
+}}
+</script>
+"""
+
+st.markdown(f"""
+    <style>
+    .stApp {{ background-color: rgba(3, 10, 24, 0.87) !important; color: {cur['hue']}; font-family: 'Courier New', monospace; }}
+    h1, h2, h3, label {{ color: {cur['hue']} !important; text-shadow: 0 0 10px {cur['hue']}88; }}
+    .stTextInput>div>div>input, .stSelectbox>div>div {{ background-color: #06142e !important; color: #ffffff !important; border: 1px solid {cur['hue']} !important; }}
+    .stButton>button {{ background: linear-gradient(45deg, #001f4d, #0055cc); color: #ffffff !important; font-weight: bold; border: 1px solid {cur['hue']} !important; box-shadow: 0 0 12px {cur['hue']}66; width: 100%; }}
+    .stButton>button:hover {{ background: {cur['hue']} !important; color: #000000 !important; box-shadow: 0 0 25px {cur['hue']}; }}
+    .info-card {{ background: rgba(6, 20, 46, 0.88); border-left: 5px solid {cur['hue']}; border: 1px solid {cur['hue']}55; padding: 18px; border-radius: 8px; margin-bottom: 20px; }}
+    </style>
+""", unsafe_allow_html=True)
+
+components.html(matrix_html, height=0, width=0)
 
 VIP_PASSCODE = "VIP2026"
-
 if not st.session_state.authenticated:
     st.markdown("<br><br>", unsafe_allow_html=True)
-    col1, col2, col3 = st.columns([1, 1.5, 1])
-    with col2:
-        st.markdown("## 🔒 [ RESTRICTED ACCESS // VIP OSINT V4 ]")
+    c1, c2, c3 = st.columns([1, 1.5, 1])
+    with c2:
+        st.markdown("## 💠 [ BLUE MATRIX // VIP OSINT V6.0 ]")
         st.info("النظام محمي. أدخل رمز التصريح الأمني للمتابعة (VIP2026).")
-        pwd = st.text_input("رمز الدخول (Passcode):", type="password", placeholder="أدخل الرمز...")
-        if st.button("🔓 فك التشفير والدخول"):
+        pwd = st.text_input("رمز الدخول:", type="password", placeholder="أدخل الرمز...")
+        if st.button("🔓 فتح بوابة النظام"):
             if pwd == VIP_PASSCODE:
                 st.session_state.authenticated = True
                 st.rerun()
@@ -114,202 +90,181 @@ if not st.session_state.authenticated:
                 st.error("⛔ رمز الدخول مرفوض!")
     st.stop()
 
-header_col1, header_col2 = st.columns([5, 1])
-with header_col1:
-    st.title("☣️ [ VIP OSINT // PHANTOM COMMAND CENTER V4.0 ]")
-    st.caption("10 وحدات استخباراتية متكاملة | تتبع الهويات • النطاقات • الهواتف • الإيميل • الروابط • الدوارك • الجنائيات")
-with header_col2:
+top1, top2 = st.columns([5, 1])
+with top1:
+    st.title("💠 [ VIP OSINT // BLUE MATRIX COMMAND V6.0 ]")
+with top2:
     st.write("")
-    if st.button("🔒 قفل النظام"):
+    if st.button("🔒 قفل"):
         st.session_state.authenticated = False
         st.rerun()
 
+nav_prev, nav_sel, nav_next = st.columns([1, 3, 1])
+with nav_prev:
+    if st.button("◀ السابق"):
+        st.session_state.tool_idx = (st.session_state.tool_idx - 1) % len(TOOLS)
+        st.rerun()
+with nav_sel:
+    titles = [t["title"] for t in TOOLS]
+    chosen = st.selectbox("اختر الأداة:", titles, index=st.session_state.tool_idx, label_visibility="collapsed")
+    if titles.index(chosen) != st.session_state.tool_idx:
+        st.session_state.tool_idx = titles.index(chosen)
+        st.rerun()
+with nav_next:
+    if st.button("التالي ▶"):
+        st.session_state.tool_idx = (st.session_state.tool_idx + 1) % len(TOOLS)
+        st.rerun()
+
+st.markdown(f"""
+<div class="info-card">
+    <h3>{cur['title']}</h3>
+    <p style="color: #e0f7ff; font-size: 15px;"><b>📌 آلية العمل:</b> {cur['desc']}</p>
+    <p style="color: {cur['hue']}; font-size: 14px; margin-bottom: 0;"><b>💡 الفائدة الاستخباراتية:</b> {cur['benefit']}</p>
+</div>
+""", unsafe_allow_html=True)
+
 collector = OSINTCollector()
-
-tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
-    "👤 الحسابات (24+)",
-    "🌐 النطاقات و WHOIS",
-    "📧 الإيميل",
-    "📱 الهواتف",
-    "🔗 الروابط والحماية",
-    "🎯 مولّد الدوارك",
-    "📸 جنائيات الصور"
-])
-
-with tab1:
-    c_in, c_bt = st.columns([3, 1])
-    with c_in:
-        target_user = st.text_input("اسم المستخدم المستهدف (Username):", placeholder="مثال: torvalds")
-    with c_bt:
-        st.write("")
-        st.write("")
-        btn_user = st.button("🚀 إطلاق المسح الفائق", key="u_btn")
-
-    if btn_user and target_user:
-        with st.spinner(f"جاري مسح 24 منصة رقمية بالتوازي للهدف [{target_user}]..."):
-            results = collector.scan_username(target_user)
-
-        if results:
-            exposure_score = min(len(results) * 8, 100)
-            st.progress(exposure_score / 100, text=f"مؤشر الانكشاف الرقمي للهدف: {exposure_score}%")
-            col_g, col_r = st.columns([2, 1])
-            with col_g:
-                st.subheader("🕸️ مصفوفة الارتباطات التفاعلية")
-                nodes = [Node(id=target_user, label=target_user, size=32, color="#ff0055", shape="diamond")]
+idx = st.session_state.tool_idx
+if idx == 0:
+    c1, c2 = st.columns([3, 1])
+    target_user = c1.text_input("اسم المستخدم (Username):", placeholder="مثال: torvalds")
+    c2.write(""); c2.write("")
+    if c2.button("🚀 مسح الحسابات") and target_user:
+        with st.spinner("جاري مسح 24 منصة..."):
+            res = collector.scan_username(target_user)
+        if res:
+            st.progress(min(len(res) * 8, 100) / 100, text=f"مؤشر الانكشاف: {min(len(res)*8, 100)}%")
+            g1, g2 = st.columns([2, 1])
+            with g1:
+                nodes = [Node(id=target_user, label=target_user, size=30, color="#ff0055", shape="diamond")]
                 edges = []
-                for item in results:
-                    nid = f"{item['platform']}_{target_user}"
-                    nodes.append(Node(id=nid, label=item['platform'], size=20, color="#00ff41"))
-                    edges.append(Edge(source=target_user, target=nid, label="LINKED", color="#00ff4188"))
-                agraph(nodes=nodes, edges=edges, config=Config(width=750, height=480, directed=True, physics=True))
-            with col_r:
-                st.subheader("📋 التقرير الاستخباراتي")
-                st.metric("الحسابات النشطة", len(results))
-                df = pd.DataFrame(results)
-                st.download_button("📥 تصدير التقرير (CSV)", data=df.to_csv(index=False).encode('utf-8'), file_name=f"{target_user}_intel.csv")
-                st.divider()
-                for item in results:
-                    st.success(f"**{item['platform']}**: [فتح الملف الشخصي]({item['url']})")
+                for item in res:
+                    nid = item['platform'] + "_" + target_user
+                    nodes.append(Node(id=nid, label=item['platform'], size=20, color="#00d4ff"))
+                    edges.append(Edge(source=target_user, target=nid, label="ACTIVE", color="#00d4ff88"))
+                agraph(nodes=nodes, edges=edges, config=Config(width=700, height=450, directed=True, physics=True))
+            with g2:
+                st.metric("الحسابات المكتشفة", len(res))
+                st.download_button("📥 تحميل CSV", pd.DataFrame(res).to_csv(index=False).encode('utf-8'), f"{target_user}.csv")
+                for item in res:
+                    st.success(f"**{item['platform']}**: [فتح الرابط]({item['url']})")
         else:
-            st.warning("لم يتم رصد أي بصمة رقمية عامة لهذا الاسم.")
+            st.warning("لم يتم العثور على حسابات عامة.")
 
-with tab2:
-    c_din, c_dbt = st.columns([3, 1])
-    with c_din:
-        target_domain = st.text_input("النطاق المستهدف (Domain):", placeholder="مثال: openai.com")
-    with c_dbt:
-        st.write("")
-        st.write("")
-        btn_dom = st.button("📡 مسح البنية التحتية", key="d_btn")
-
-    if btn_dom and target_domain:
-        with st.spinner(f"جاري سحب سجلات DNS، WHOIS، والشهادات الأمنية لـ [{target_domain}]..."):
-            dom_data = collector.scan_domain_full(target_domain)
-
-        col_g2, col_r2 = st.columns([2, 1])
-        with col_g2:
-            st.subheader("🌐 خريطة الخوادم والنطاقات الفرعية")
-            nodes = [Node(id=target_domain, label=target_domain, size=32, color="#ff0055", shape="diamond")]
+elif idx == 1:
+    c1, c2 = st.columns([3, 1])
+    target_dom = c1.text_input("النطاق (Domain):", placeholder="مثال: openai.com")
+    c2.write(""); c2.write("")
+    if c2.button("📡 فحص النطاق") and target_dom:
+        with st.spinner("جاري تحليل البنية التحتية..."):
+            d_data = collector.scan_domain_full(target_dom)
+        g1, g2 = st.columns([2, 1])
+        with g1:
+            nodes = [Node(id=target_dom, label=target_dom, size=30, color="#ff0055", shape="diamond")]
             edges = []
-            for r_type, vals in dom_data["dns"].items():
+            for rt, vals in d_data["dns"].items():
                 for v in vals:
-                    nodes.append(Node(id=v, label=f"{r_type}: {v[:22]}", size=18, color="#ffaa00"))
-                    edges.append(Edge(source=target_domain, target=v, label=r_type, color="#ffaa0088"))
-            for sub in dom_data["subdomains"]:
-                if sub != target_domain:
+                    nodes.append(Node(id=v, label=f"{rt}: {v[:20]}", size=18, color="#ffaa00"))
+                    edges.append(Edge(source=target_dom, target=v, label=rt))
+            for sub in d_data["subdomains"]:
+                if sub != target_dom:
                     nodes.append(Node(id=sub, label=sub, size=15, color="#00d4ff"))
-                    edges.append(Edge(source=target_domain, target=sub, label="SUB", color="#00d4ff66"))
-            agraph(nodes=nodes, edges=edges, config=Config(width=750, height=520, directed=True, physics=True))
-        with col_r2:
-            st.subheader("📍 موقع السيرفر (GeoIP)")
-            st.json(dom_data["geo"] if dom_data["geo"] else {"Status": "غير متاح"})
-            st.subheader("📜 بيانات التسجيل (WHOIS)")
-            st.json(dom_data["whois"])
-            st.subheader(f"🔗 النطاقات الفرعية ({len(dom_data['subdomains'])})")
-            st.text_area("النطاقات المكتشفة:", "\n".join(dom_data["subdomains"]), height=120)
-            st.download_button("📥 تحميل ملف JSON", data=json.dumps(dom_data, indent=4).encode('utf-8'), file_name=f"{target_domain}_recon.json")
-with tab3:
-    c_ein, c_ebt = st.columns([3, 1])
-    with c_ein:
-        target_email = st.text_input("البريد الإلكتروني المستهدف:", placeholder="example@domain.com")
-    with c_ebt:
-        st.write("")
-        st.write("")
-        btn_email = st.button("🔍 تحليل البريد", key="e_btn")
+                    edges.append(Edge(source=target_dom, target=sub, label="SUB"))
+            agraph(nodes=nodes, edges=edges, config=Config(width=700, height=480, directed=True, physics=True))
+        with g2:
+            st.subheader("📍 الموقع الجغرافي"); st.json(d_data["geo"])
+            st.subheader("📜 سجل WHOIS"); st.json(d_data["whois"])
+            st.text_area("النطاقات الفرعية:", "\n".join(d_data["subdomains"]), height=120)
 
-    if btn_email and target_email:
-        with st.spinner("جاري تتبع الخوادم والحسابات المرتبطة بالبريد..."):
-            e_data = collector.scan_email(target_email)
-        if not e_data["valid"]:
-            st.error(e_data["error"])
+elif idx == 2:
+    c1, c2 = st.columns([3, 1])
+    target_email = c1.text_input("البريد الإلكتروني:", placeholder="example@domain.com")
+    c2.write(""); c2.write("")
+    if c2.button("🔍 تحليل البريد") and target_email:
+        e_data = collector.scan_email(target_email)
+        if not e_data["valid"]: st.error(e_data["error"])
         else:
             ec1, ec2 = st.columns(2)
-            with ec1:
-                st.subheader("📬 البنية البريدية (MX Servers)")
-                st.json({"Domain": e_data["domain"], "MX_Records": e_data["mx_records"], "Gravatar_Active": e_data["has_gravatar"]})
-                if e_data["has_gravatar"] and e_data["gravatar_url"]:
-                    st.image(e_data["gravatar_url"], width=120, caption="صورة Gravatar")
-            with ec2:
-                st.subheader("🔗 حسابات محتملة بنفس المعرّف")
-                profiles = e_data.get("linked_profiles", [])
-                if profiles:
-                    for p in profiles:
-                        st.success(f"**{p['platform']}**: [عرض الحساب]({p['url']})")
-                else:
-                    st.info("لم يتم العثور على حسابات مطابقة.")
+            ec1.json({"Domain": e_data["domain"], "MX": e_data["mx_records"], "Gravatar": e_data["has_gravatar"]})
+            if e_data["gravatar_url"]: ec1.image(e_data["gravatar_url"], width=120)
+            for p in e_data["linked_profiles"]:
+                ec2.success(f"**{p['platform']}**: [عرض الحساب]({p['url']})")
 
-with tab4:
-    c_pin, c_pbt = st.columns([3, 1])
-    with c_pin:
-        target_phone = st.text_input("أدخل رقم الهاتف مع مفتاح الدولة:", placeholder="مثال: +9647800000000")
-    with c_pbt:
-        st.write("")
-        st.write("")
-        btn_phone = st.button("📱 تحليل الرقم", key="p_btn")
-
-    if btn_phone and target_phone:
+elif idx == 3:
+    c1, c2 = st.columns([3, 1])
+    target_phone = c1.text_input("رقم الهاتف مع مفتاح الدولة:", placeholder="+9647800000000")
+    c2.write(""); c2.write("")
+    if c2.button("📱 تحليل الرقم") and target_phone:
         p_data = collector.analyze_phone(target_phone)
-        if not p_data["valid"]:
-            st.error(p_data["error"])
-        else:
-            st.success("✅ تم تحليل بيانات الرقم بنجاح!")
-            st.json(p_data)
+        st.json(p_data) if p_data["valid"] else st.error(p_data["error"])
 
-with tab5:
-    c_uin, c_ubt = st.columns([3, 1])
-    with c_uin:
-        target_url = st.text_input("أدخل الرابط المختصر أو المشبوه:", placeholder="https://bit.ly...")
-    with c_ubt:
-        st.write("")
-        st.write("")
-        btn_url = st.button("🛡️ فحص وتفكيك الرابط", key="url_btn")
-
-    if btn_url and target_url:
-        with st.spinner("جاري تتبع التحويلات وفحص الحماية..."):
-            u_data = collector.analyze_url(target_url)
+elif idx == 4:
+    c1, c2 = st.columns([3, 1])
+    target_url = c1.text_input("الرابط المشبوه أو المختصر:", placeholder="https://bit.ly...")
+    c2.write(""); c2.write("")
+    if c2.button("🛡️ تفكيك الرابط") and target_url:
+        u_data = collector.analyze_url(target_url)
         if u_data["status"] == "SUCCESS":
-            st.success(f"**الوجهة النهائية:** `{u_data['final_url']}` (الكود: {u_data['status_code']})")
-            st.subheader("🔄 سلسلة التحويلات")
-            for idx, step in enumerate(u_data["redirects"], 1):
-                st.write(f"**الخطوة {idx}:** `{step}`")
-            st.subheader("🛡️ الترويسات الأمنية")
+            st.success(f"الوجهة النهائية: `{u_data['final_url']}`")
+            st.write("مسار التحويلات:", u_data["redirects"])
             st.json(u_data["security_headers"])
         else:
-            st.error(f"فشل الاتصال: {u_data['message']}")
+            st.error(u_data["message"])
 
-with tab6:
-    c_dkin, c_dkbt = st.columns([3, 1])
-    with c_dkin:
-        dork_target = st.text_input("أدخل النطاق أو اسم الشركة:", placeholder="مثال: tesla.com")
-    with c_dkbt:
-        st.write("")
-        st.write("")
-        btn_dork = st.button("🎯 توليد أوامر الاستطلاع", key="dk_btn")
+elif idx == 5:
+    c1, c2 = st.columns([3, 1])
+    tech_dom = c1.text_input("النطاق لفحص التقنيات:", placeholder="مثال: wordpress.org")
+    c2.write(""); c2.write("")
+    if c2.button("⚙️ فحص التقنيات") and tech_dom:
+        t_data = collector.scan_tech_and_robots(tech_dom)
+        st.subheader("التقنيات المكتشفة:"); st.json(t_data["tech"])
+        st.subheader("محتوى ملف robots.txt:"); st.code(t_data["robots"])
 
-    if btn_dork and dork_target:
-        dorks = collector.generate_dorks(dork_target)
-        st.subheader(f"🔎 أوامر البحث للهدف: {dork_target}")
-        for title, query in dorks.items():
-            encoded_q = urllib.parse.quote(query)
-            google_link = "https://google.com" + encoded_q
-            col_q1, col_q2 = st.columns([3, 1])
-            with col_q1:
-                st.code(query, language="text")
-            with col_q2:
-                st.markdown(f"**{title}**\n\n[🚀 بحث في Google]({google_link})")
+elif idx == 6:
+    c1, c2 = st.columns([3, 1])
+    fake_dom = c1.text_input("النطاق الأصلي للبحث عن شبيهاته:", placeholder="مثال: google.com")
+    c2.write(""); c2.write("")
+    if c2.button("🛡️ كشف النطاقات المشابهة") and fake_dom:
+        fakes = collector.check_lookalike_domains(fake_dom)
+        if fakes: st.warning("تم رصد نطاقات مشابهة نشطة:"); st.json(fakes)
+        else: st.success("لم يتم العثور على نطاقات مشابهة نشطة في القائمة المختصرة.")
 
-with tab7:
-    st.subheader("📸 استخراج البيانات الوصفية (EXIF) والموقع الجغرافي للصور")
-    up_img = st.file_uploader("ارفع صورة أصلية (JPG / JPEG / TIFF):", type=["jpg", "jpeg", "tiff"])
-    if up_img:
-        ic1, ic2 = st.columns([1, 2])
-        with ic1:
-            st.image(up_img, caption="الهدف البصري", use_container_width=True)
-        with ic2:
-            meta, gps = collector.extract_image_metadata(up_img)
-            if gps:
-                st.error(f"🚨 تم رصد إحداثيات GPS دقيقة! ({gps['lat']}, {gps['lon']})")
-                st.map(pd.DataFrame([gps]), zoom=13)
-            else:
-                st.info("الصورة نظيفة من إحداثيات الـ GPS.")
-            st.json(meta)
+elif idx == 7:
+    c1, c2, c3 = st.columns([1, 2, 1])
+    coin = c1.selectbox("العملة:", ["Bitcoin (BTC)", "Ethereum (ETH)"])
+    wallet = c2.text_input("عنوان المحفظة (Wallet Address):")
+    c3.write(""); c3.write("")
+    if c3.button("💰 تتبع المحفظة") and wallet:
+        st.json(collector.trace_crypto_wallet(coin, wallet))
+
+elif idx == 8:
+    up_ela = st.file_uploader("ارفع صورة لفحص التعديل (JPG/PNG):", type=["jpg", "jpeg", "png"])
+    if up_ela:
+        c1, c2 = st.columns(2)
+        c1.image(up_ela, caption="الصورة الأصلية", use_container_width=True)
+        c2.image(collector.perform_ela(up_ela), caption="تحليل التعديل (المناطق الساطعة قد تدل على تعديل)", use_container_width=True)
+
+elif idx == 9:
+    up_exif = st.file_uploader("ارفع صورة أصلية لاستخراج EXIF و GPS:", type=["jpg", "jpeg", "tiff"])
+    if up_exif:
+        meta, gps = collector.extract_image_metadata(up_exif)
+        if gps:
+            st.error(f"🚨 تم رصد إحداثيات GPS: ({gps['lat']}, {gps['lon']})")
+            st.map(pd.DataFrame([gps]), zoom=13)
+        st.json(meta)
+
+elif idx == 10:
+    up_pdf = st.file_uploader("ارفع ملف PDF لتحليل بياناته الوصفية:", type=["pdf"])
+    if up_pdf:
+        st.json(collector.extract_pdf_metadata(up_pdf))
+
+elif idx == 11:
+    c1, c2 = st.columns([3, 1])
+    dk_target = c1.text_input("النطاق أو اسم الشركة:", placeholder="مثال: tesla.com")
+    c2.write(""); c2.write("")
+    if c2.button("🎯 توليد الدوارك") and dk_target:
+        for title, q in collector.generate_dorks(dk_target).items():
+            link = "https://google.com" + urllib.parse.quote(q)
+            q1, q2 = st.columns([3, 1])
+            q1.code(q)
+            q2.markdown(f"**{title}**\n\n[🚀 بحث في Google]({link})")
