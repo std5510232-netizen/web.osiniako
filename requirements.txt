@@ -1,0 +1,8 @@
+streamlit
+requests
+dnspython
+streamlit-agraph
+Pillow
+pandas
+phonenumbers
+python-whois
