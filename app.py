@@ -20,7 +20,6 @@ if (canvas) {
     const fontSize = 14;
     const columns = canvas.width / fontSize;
     const drops = Array(Math.floor(columns)).fill(1);
-
     function draw() {
         ctx.fillStyle = 'rgba(2, 6, 12, 0.08)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -153,7 +152,6 @@ with tab1:
         if results:
             exposure_score = min(len(results) * 8, 100)
             st.progress(exposure_score / 100, text=f"مؤشر الانكشاف الرقمي للهدف: {exposure_score}%")
-
             col_g, col_r = st.columns([2, 1])
             with col_g:
                 st.subheader("🕸️ مصفوفة الارتباطات التفاعلية")
@@ -164,7 +162,6 @@ with tab1:
                     nodes.append(Node(id=nid, label=item['platform'], size=20, color="#00ff41"))
                     edges.append(Edge(source=target_user, target=nid, label="LINKED", color="#00ff4188"))
                 agraph(nodes=nodes, edges=edges, config=Config(width=750, height=480, directed=True, physics=True))
-
             with col_r:
                 st.subheader("📋 التقرير الاستخباراتي")
                 st.metric("الحسابات النشطة", len(results))
@@ -203,7 +200,6 @@ with tab2:
                     nodes.append(Node(id=sub, label=sub, size=15, color="#00d4ff"))
                     edges.append(Edge(source=target_domain, target=sub, label="SUB", color="#00d4ff66"))
             agraph(nodes=nodes, edges=edges, config=Config(width=750, height=520, directed=True, physics=True))
-
         with col_r2:
             st.subheader("📍 موقع السيرفر (GeoIP)")
             st.json(dom_data["geo"] if dom_data["geo"] else {"Status": "غير متاح"})
@@ -225,25 +221,24 @@ with tab3:
     if btn_email and target_email:
         with st.spinner("جاري تتبع الخوادم والحسابات المرتبطة بالبريد..."):
             e_data = collector.scan_email(target_email)
-
         if not e_data["valid"]:
             st.error(e_data["error"])
         else:
             ec1, ec2 = st.columns(2)
             with ec1:
                 st.subheader("📬 البنية البريدية (MX Servers)")
-                st.json({
-                    "Domain": e_data["domain"],
-                    "MX_Records": e_data["mx_records"],
-                    "Gravatar_Active": e_data["has_gravatar"]
-                })
+                st.json({"Domain": e_data["domain"], "MX_Records": e_data["mx_records"], "Gravatar_Active": e_data["has_gravatar"]})
                 if e_data["has_gravatar"] and e_data["gravatar_url"]:
-                    st.image(e_data["gravatar_url"], width=120, caption="الصورة المرتبطة في Gravatar")
-
+                    st.image(e_data["gravatar_url"], width=120, caption="صورة Gravatar")
             with ec2:
                 st.subheader("🔗 حسابات محتملة بنفس المعرّف")
                 profiles = e_data.get("linked_profiles", [])
-                if len(profiles) > 0:
+                if profiles:
                     for p in profiles:
                         st.success(f"**{p['platform']}**: [عرض الحساب]({p['url']})")
                 else:
+                    st.info("لم يتم العثور على حسابات مطابقة.")
+
+with tab4:
+    c_pin, c_pbt = st.columns([3, 1])
+    with c_pin:
